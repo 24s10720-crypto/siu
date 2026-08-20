@@ -1,936 +1,331 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>⛏️ MINER & DUNGEON SLAYER 🗡️</title>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Noto+Sans+KR:wght@500;700;900&display=swap');
-
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #050608; color: #fff; font-family: 'Noto Sans KR', sans-serif; }
-    canvas { display: block; width: 100vw; height: 100vh; }
-
-    /* 상단 HUD */
-    .hud-top {
-      position: absolute; top: 16px; left: 16px; display: flex; gap: 10px; z-index: 10; flex-wrap: wrap; max-width: 60vw;
-    }
-    .hud-card {
-      background: rgba(15, 18, 28, 0.85); border: 1px solid rgba(0, 229, 255, 0.3);
-      backdrop-filter: blur(10px); padding: 8px 14px; border-radius: 12px;
-      display: flex; align-items: center; gap: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.6);
-    }
-    .hud-val { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 1rem; color: #ffcd75; }
-    .hud-label { font-size: 0.6rem; color: #8a8fc0; }
-
-    .hp-bar-mini { width: 90px; height: 8px; background: #1a1e2e; border-radius: 4px; overflow: hidden; margin-top: 2px; }
-    .hp-bar-fill { height: 100%; background: linear-gradient(90deg,#22c55e,#4ade80); transition: width .15s; }
-    .hp-bar-fill.low { background: linear-gradient(90deg,#ef4444,#ff8787); }
-
-    /* 우측 제어판 (미니맵 & AUTO & 탭 전환) */
-    .top-right-panel {
-      position: absolute; top: 16px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; z-index: 10;
-    }
-    .minimap-container {
-      width: 110px; height: 110px; background: rgba(10, 12, 18, 0.85); border: 2px solid #2e344e; border-radius: 12px; overflow: hidden; transition: border-color .3s;
-    }
-    #minimapCanvas { width: 100%; height: 100%; }
-
-    .btn-group { display: flex; gap: 6px; }
-    .nav-btn {
-      padding: 8px 14px; background: #1a1e2e; border: 1px solid #3d4668; border-radius: 8px; color: #fff;
-      font-family: 'Orbitron'; font-size: 0.75rem; font-weight: 700; cursor: pointer; transition: all 0.2s;
-    }
-    .nav-btn:hover { filter: brightness(1.2); }
-    .nav-btn.active { background: #ff3366; border-color: #ff3366; box-shadow: 0 0 12px rgba(255, 51, 102, 0.5); }
-    .auto-btn.active { background: #00e5ff; color: #000; border-color: #00e5ff; box-shadow: 0 0 12px rgba(0, 229, 255, 0.5); }
-    .mute-btn { padding: 8px 10px; }
-
-    /* 하단 무기/곡괭이 상점 및 업그레이드 트레이 */
-    .upgrade-bar {
-      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
-      background: rgba(12, 14, 22, 0.92); border: 1px solid rgba(255, 205, 117, 0.3); backdrop-filter: blur(12px);
-      padding: 8px 14px; border-radius: 16px; display: flex; gap: 8px; z-index: 10; max-width: 95vw; overflow-x: auto;
-    }
-    .up-card {
-      background: #161926; border: 1px solid #282d42; border-radius: 10px; padding: 6px 10px; min-width: 108px;
-      display: flex; flex-direction: column; align-items: center; gap: 3px; transition: transform .15s;
-    }
-    .up-card.can-buy { border-color: #ffcd75; background: #22273a; }
-    .up-card.can-buy:hover { transform: translateY(-3px); }
-    .up-title { font-size: 0.68rem; font-weight: 700; color: #a0a5c0; text-align: center; }
-    .up-lvl { font-family: 'Orbitron', sans-serif; font-size: 0.75rem; color: #ffcd75; font-weight: 800; }
-    .up-desc { font-size: 0.58rem; color: #6b7094; }
-    .up-btn {
-      width: 100%; margin-top: 2px; padding: 4px; background: #252a3f; border: none; border-radius: 6px;
-      color: #fff; font-family: 'Orbitron'; font-size: 0.65rem; font-weight: 700; cursor: pointer;
-    }
-    .up-card.can-buy .up-btn { background: #ffcd75; color: #000; }
-    .up-btn:disabled { opacity: .5; cursor: default; }
-
-    /* 보스 체력바 HUD */
-    .boss-hud {
-      position: absolute; top: 75px; left: 50%; transform: translateX(-50%);
-      width: 60%; max-width: 480px; background: rgba(0,0,0,0.8); border: 2px solid #ff3366; border-radius: 10px; padding: 8px;
-      display: none; flex-direction: column; align-items: center; z-index: 10;
-    }
-    .boss-hp-bar { width: 100%; height: 14px; background: #222; border-radius: 6px; overflow: hidden; margin-top: 4px; }
-    .boss-hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #ff0055, #ff5500); transition: width 0.1s; }
-
-    /* 토스트 (레벨업/웨이브/깊이 알림) */
-    #toastLayer { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
-    .toast {
-      font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 1.1rem; padding: 10px 22px; border-radius: 10px;
-      background: rgba(10,12,20,0.9); border: 1px solid #ffcd75; color: #ffcd75; text-shadow: 0 0 10px rgba(255,205,117,0.8);
-      animation: toastPop 2.2s ease forwards;
-    }
-    @keyframes toastPop {
-      0% { opacity: 0; transform: translateY(-14px) scale(.9); }
-      12% { opacity: 1; transform: translateY(0) scale(1); }
-      80% { opacity: 1; }
-      100% { opacity: 0; transform: translateY(-6px) scale(.96); }
-    }
-
-    /* 저체력 비네트 */
-    #lowHpVignette {
-      position: absolute; inset: 0; z-index: 6; pointer-events: none; opacity: 0;
-      box-shadow: inset 0 0 160px 40px rgba(255,0,60,0.65);
-      transition: opacity .2s;
-    }
-    #lowHpVignette.pulse { animation: hpPulse 1s ease-in-out infinite; }
-    @keyframes hpPulse { 0%,100% { opacity: .35; } 50% { opacity: .75; } }
-
-    /* 오버레이 공통 (사망/일시정지) */
-    .overlay {
-      position: absolute; inset: 0; background: rgba(3,4,8,0.88); z-index: 30;
-      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center;
-    }
-    .overlay h2 { font-family: 'Orbitron', sans-serif; font-size: 2rem; font-weight: 900; }
-    .overlay p { color: #a0a5c0; max-width: 320px; }
-    .overlay-btn {
-      padding: 12px 28px; background: #ffcd75; color: #000; border: none; border-radius: 10px;
-      font-family: 'Orbitron'; font-weight: 800; font-size: 0.9rem; cursor: pointer;
-    }
-    .overlay-btn:hover { filter: brightness(1.1); }
-
-    /* 콤보 안내 */
-    #comboHint { position: absolute; bottom: 100px; left: 16px; z-index: 10; font-family:'Orbitron'; font-size:0.7rem; color:#6b7094; }
-  </style>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>광산 RPG — 사용자 Piskel 적용판</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;user-select:none}
+  html,body{width:100%;height:100%;overflow:hidden;background:#07101a;color:#e6eef8;font-family:Inter,system-ui,Segoe UI,Roboto,'Noto Sans KR',sans-serif}
+  canvas{position:absolute;inset:0;display:block;z-index:0}
+  #startOverlay{position:absolute;inset:0;z-index:3000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(2,6,12,0.96),rgba(2,3,6,0.96))}
+  #title{font-size:56px;color:#ffd77a;margin-bottom:12px;font-weight:800}
+  .controls{display:flex;gap:12px}
+  .btn{padding:12px 20px;border-radius:10px;border:none;cursor:pointer;font-weight:800}
+  .primary{background:linear-gradient(90deg,#ffd77a,#ffb86b);color:#111}
+  .ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:#dfe6ff}
+  #hud{position:absolute;left:12px;top:12px;z-index:2500;display:flex;gap:8px}
+  .hudCard{background:rgba(10,12,16,0.9);padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
+  .hudLabel{font-size:12px;color:#9aa0c6}
+  .hudValue{font-weight:900;color:#ffd77a}
+  #instructions{position:absolute;right:12px;top:12px;z-index:2500;color:#9aa0c6;font-size:13px;max-width:300px}
+  #toast{position:absolute;left:50%;top:18%;transform:translateX(-50%);z-index:2800;pointer-events:none}
+  .toastItem{background:rgba(0,0,0,0.75);color:#ffd77a;padding:8px 12px;border-radius:8px;margin-top:6px;font-weight:700}
+</style>
 </head>
 <body>
-
-  <!-- 자원 HUD -->
-  <div class="hud-top">
-    <div class="hud-card">
-      <span style="font-size: 1.1rem;">💰</span>
-      <div>
-        <div class="hud-label">골드</div>
-        <div class="hud-val" id="goldTxt">0 G</div>
-      </div>
-    </div>
-    <div class="hud-card">
-      <span style="font-size: 1.1rem;">💎</span>
-      <div>
-        <div class="hud-label">마기 결정</div>
-        <div class="hud-val" style="color: #a855f7;" id="gemTxt">0 개</div>
-      </div>
-    </div>
-    <div class="hud-card">
-      <span style="font-size: 1.1rem;">❤️</span>
-      <div>
-        <div class="hud-label">체력</div>
-        <div class="hud-val" style="color: #ff4757;" id="hpTxt">100 / 100</div>
-        <div class="hp-bar-mini"><div class="hp-bar-fill" id="hpBarFill"></div></div>
-      </div>
-    </div>
-    <div class="hud-card">
-      <span style="font-size: 1.1rem;">🎒</span>
-      <div>
-        <div class="hud-label">가방</div>
-        <div class="hud-val" style="color: #00e5ff;" id="bagTxt">0 / 40</div>
-      </div>
-    </div>
-    <div class="hud-card">
-      <span style="font-size: 1.1rem;" id="depthIcon">🕳️</span>
-      <div>
-        <div class="hud-label" id="depthLabel">광산 깊이</div>
-        <div class="hud-val" style="color: #4ade80;" id="depthTxt">B1F</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 보스 체력바 -->
-  <div class="boss-hud" id="bossHud">
-    <div style="font-family:'Orbitron'; font-weight:900; color:#ff3366; font-size:0.9rem;" id="bossName">🔥 FLAME DRAGON BOSS</div>
-    <div class="boss-hp-bar"><div class="boss-hp-fill" id="bossHpFill"></div></div>
-  </div>
-
-  <!-- 토스트 레이어 -->
-  <div id="toastLayer"></div>
-
-  <!-- 저체력 비네트 -->
-  <div id="lowHpVignette"></div>
-
-  <!-- 콤보 힌트 -->
-  <div id="comboHint">P : 일시정지</div>
-
-  <!-- 우측 컨트롤 패널 -->
-  <div class="top-right-panel">
-    <div class="minimap-container" id="minimapWrap"><canvas id="minimapCanvas" width="110" height="110"></canvas></div>
-    <div class="btn-group">
-      <button class="nav-btn active" id="modeMineBtn" onclick="switchMode('mine')">⛏️ 광산</button>
-      <button class="nav-btn" id="modeDungeonBtn" onclick="switchMode('dungeon')">🗡️ 던전</button>
-    </div>
-    <div class="btn-group">
-      <button class="nav-btn auto-btn" id="autoBtn" onclick="toggleAuto()">🤖 AUTO: OFF</button>
-      <button class="nav-btn mute-btn" id="muteBtn" onclick="toggleMute()">🔊</button>
-    </div>
-  </div>
-
-  <!-- 하단 상점/업그레이드 -->
-  <div class="upgrade-bar" id="upBar"></div>
-
-  <!-- 사망 오버레이 -->
-  <div class="overlay" id="deathOverlay">
-    <h2 style="color:#ff3366;">💀 쓰러졌습니다</h2>
-    <p>던전이 너무 위험했네요. 광산으로 돌아가 정비하고 다시 도전하세요.</p>
-    <button class="overlay-btn" onclick="respawnPlayer()">광산으로 귀환</button>
-  </div>
-
-  <!-- 일시정지 오버레이 -->
-  <div class="overlay" id="pauseOverlay">
-    <h2 style="color:#00e5ff;">⏸ 일시정지</h2>
-    <p>P 키를 누르거나 버튼을 눌러 계속하세요.</p>
-    <button class="overlay-btn" onclick="togglePause()">계속하기</button>
-  </div>
-
   <canvas id="gameCanvas"></canvas>
 
-  <script>
-    const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
-    const miniCanvas = document.getElementById('minimapCanvas');
-    const miniCtx = miniCanvas.getContext('2d');
+  <div id="startOverlay">
+    <div id="title">광산 RPG — 당신의 픽셀 적용판</div>
+    <div class="controls">
+      <button id="startBtn" class="btn primary">게임 시작</button>
+      <button id="settingsBtn" class="btn ghost">설정</button>
+    </div>
+    <div style="margin-top:12px;color:#9aa0c6">클릭: 이동 / 광석 클릭: 목표 지정 → 근접 시 자동 채굴</div>
+  </div>
 
-    function resize() {
-      const oldW = canvas.width || window.innerWidth;
-      const oldH = canvas.height || window.innerHeight;
-      const newW = window.innerWidth, newH = window.innerHeight;
-      const sx = newW / oldW, sy = newH / oldH;
+  <div id="hud" style="display:none">
+    <div class="hudCard"><div class="hudLabel">골드</div><div class="hudValue" id="goldTxt">0 G</div></div>
+    <div class="hudCard"><div class="hudLabel">체력</div><div class="hudValue" id="hpTxt">100 / 100</div></div>
+  </div>
 
-      // 기존 오브젝트들이 화면 밖으로 튀지 않도록 비율에 맞춰 재배치
-      if (isFinite(sx) && isFinite(sy) && oldW > 0 && oldH > 0) {
-        [...ores, ...monsters, ...drops, ...particles].forEach(o => { o.x *= sx; o.y *= sy; });
-        mineSellBase.x *= sx; mineSellBase.y *= sy;
-        player.x *= sx; player.y *= sy;
-      }
-      canvas.width = newW; canvas.height = newH;
-    }
-    window.addEventListener('resize', resize);
+  <div id="instructions" style="display:none">
+    <div style="font-weight:800;margin-bottom:6px">조작</div>
+    <div>- 마우스 클릭: 이동</div>
+    <div>- 광석 클릭: 채굴 목표 지정</div>
+    <div style="margin-top:8px;color:#cbd6ff">당신이 만든 픽셀 아트(돌/구리/철/금/다이아/곡괭이/검)가 적용되었습니다.</div>
+  </div>
 
-    // === 사운드 효과음 Synth ===
-    let audioCtx = null;
-    let isMuted = false;
-    function ensureAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
-    function playSfx(type) {
-      if (isMuted) return;
-      ensureAudio();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain); gain.connect(audioCtx.destination);
-      const now = audioCtx.currentTime;
+  <div id="toast"></div>
 
-      if (type === 'mine') {
-        osc.type = 'square'; osc.frequency.setValueAtTime(140, now); osc.frequency.exponentialRampToValueAtTime(30, now + 0.08);
-        gain.gain.setValueAtTime(0.18, now); gain.gain.linearRampToValueAtTime(0, now + 0.08);
-        osc.start(now); osc.stop(now + 0.08);
-      } else if (type === 'slash') {
-        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(400, now); osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
-        gain.gain.setValueAtTime(0.18, now); gain.gain.linearRampToValueAtTime(0, now + 0.1);
-        osc.start(now); osc.stop(now + 0.1);
-      } else if (type === 'sell') {
-        osc.type = 'sine'; osc.frequency.setValueAtTime(523, now); osc.frequency.setValueAtTime(659, now + 0.08);
-        gain.gain.setValueAtTime(0.18, now); gain.gain.linearRampToValueAtTime(0, now + 0.2);
-        osc.start(now); osc.stop(now + 0.2);
-      } else if (type === 'crit') {
-        osc.type = 'triangle'; osc.frequency.setValueAtTime(880, now); osc.frequency.exponentialRampToValueAtTime(1400, now + 0.1);
-        gain.gain.setValueAtTime(0.15, now); gain.gain.linearRampToValueAtTime(0, now + 0.12);
-        osc.start(now); osc.stop(now + 0.12);
-      } else if (type === 'hurt') {
-        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(160, now); osc.frequency.exponentialRampToValueAtTime(60, now + 0.15);
-        gain.gain.setValueAtTime(0.2, now); gain.gain.linearRampToValueAtTime(0, now + 0.15);
-        osc.start(now); osc.stop(now + 0.15);
-      } else if (type === 'levelup') {
-        [523, 659, 784, 1047].forEach((f, i) => {
-          const o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
-          o2.connect(g2); g2.connect(audioCtx.destination); o2.type = 'sine';
-          const t0 = now + i * 0.09;
-          o2.frequency.setValueAtTime(f, t0);
-          g2.gain.setValueAtTime(0.16, t0); g2.gain.linearRampToValueAtTime(0, t0 + 0.2);
-          o2.start(t0); o2.stop(t0 + 0.2);
-        });
-      } else if (type === 'boss') {
-        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(80, now); osc.frequency.exponentialRampToValueAtTime(320, now + 0.4);
-        gain.gain.setValueAtTime(0.22, now); gain.gain.linearRampToValueAtTime(0, now + 0.45);
-        osc.start(now); osc.stop(now + 0.45);
-      }
-    }
-    function toggleMute() {
-      isMuted = !isMuted;
-      document.getElementById('muteBtn').innerText = isMuted ? '🔇' : '🔊';
-    }
+<script>
+/* ======================================================
+   통합판: 사용자가 올려준 Piskel base64 이미지를 게임에 적용
+   포함된 자산:
+    - 일반 돌 (1 frame)
+    - 구리 광석 (2 frames)
+    - 철 광석 (3 frames)
+    - 금 광석 (4 frames)
+    - 다이아몬드(스페셜) (5 frames)
+    - 곡괭이 (6 frames) — 스윙 애니메이션으로 사용
+    - 검 (7 frames) — (미래 사용; 현재 장식)
+   사용법: 이 파일을 .html로 저장 -> 브라우저에서 열기 -> Start 클릭
+   ====================================================== */
 
-    // === 게임 상태 및 플레이어 데이터 ===
-    let currentMode = 'mine'; // 'mine' or 'dungeon'
-    let gold = 0;
-    let gems = 0;
-    let isAuto = false;
-    let isPaused = false;
-    let isDead = false;
-    let screenShake = 0;
-    let flashAlpha = 0;
-    let mineDepth = 1;
-    let totalOresMined = 0;
-    let waveNumber = 1;
+/* ---------------------------
+   Base64 이미지(사용자 Piskel에서 추출됨)
+   (각 블록은 당신이 올려준 Piskel JSON의 base64 PNG 그대로 사용)
+   --------------------------- */
 
-    const player = {
-      x: canvas.width / 2 || 400, y: canvas.height / 2 || 300,
-      hp: 100, maxHp: 100,
-      speed: 4.5, radius: 18,
-      minePower: 15, swordPower: 25,
-      range: 80, critChance: 0.05,
-      bagCapacity: 40, bagCurrent: 0,
-      mineCooldown: 260, fightCooldown: 220,
-      facing: 1,
-      combo: 0, lastHitTime: 0,
-      targetX: null, targetY: null,
-      swingTimer: 0, swingAngle: 0, walkFrame: 0
-    };
+/* 일반 돌 (1 frame) */
+const stoneSrc = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAv0lEQVR4AeyU4QqAIAyErYeK3v9X9FK1ExVBpZsKgSwcydTbtxPc3c+fAZgD5sASDjzylMSQqW6MOvCcx+FiSGmAyI8fIwC+OF+qvrMXYEpxIGkBYDECZ4vAVUiyuS5rxdAA+K5DEXfddyHWk9AAJP0IkRLZJKzRLrAAvvuszrQpA1Atjk5nXAMDMK3bmhADsLU6hQs1UU2OAYCehwAIE3Jgk6AGCwAxiLKB/VRoAChB7SYDMAfMAXNgfQe+XsYXAAD///EAo2MAAAAGSURBVAMAhPs4QXuMG84AAAAASUVORK5CYII=";
 
-    // 중앙 광산 입구 (판매 기지)
-    const mineSellBase = { x: canvas.width / 2 || 400, y: 130, radius: 65 };
+/* 구리 (2 frames stacked) */
+const copperSrc = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAABhElEQVR4AexUTdLCMAiN3z2+hYfQS7nQpUdwqQsvpYdw4UEqjwmdGP8gNnUypRMa0hAePEj/wsQfJ2DiDRC8A7wDJs6AX4GJN8AgP8GOSBQhdfQh2JjN4N9egW69WgURQi8Kgs6VDsa/7JYBQk7M+N8QwOAE+qvRxaQZf39d8Gx9lRLwNHl0AgVgrgKdsQ5OXpKWORJiwrcSAOcQa8BD2QMb8uBv838OQsTD5psPFgK46rHK4XA8vnFbZesOf7493YGUJA8HFgJgzyIk8CJ7xb2nVcpMi5aodGz1AD13EvfU+FoCmP0cbMR1j59XOiUBer6fx5ivNQT04OlhVHqka8D4SE7wkSTwcQ2gp99F184aArS+qtoh0ZSEVAcw1hDoFtEQMHtVaVTBAlZo2+ODBPEBPcXHGiL72llDAHxxECBCI3RgRjLkqIavJQDJICmtwH5o0WLDTo1tIUDttCVDJ6ClatWI1TugBqst+fQOaKlaNWL1DqjBaks+vQNaqlZJrJ/O3AAAAP//CMd0dAAAAAZJREFUAwDM4JhBm1ibZAAAAABJRU5ErkJggg==";
+const copperFrames = 2;
 
-    // 업그레이드 트랙
-    const upgrades = {
-      pickaxe:  { name: '곡괭이 강화', desc: '채굴력 +12', lvl: 1, cost: 30, mult: 1.6, icon: '⛏️', type: 'gold' },
-      weapon:   { name: '검 강화',     desc: '공격력 +20', lvl: 1, cost: 50, mult: 1.7, icon: '🗡️', type: 'gold' },
-      bag:      { name: '가방 확장',   desc: '용량 +25',   lvl: 1, cost: 40, mult: 1.5, icon: '🎒', type: 'gold' },
-      atkspeed: { name: '연타 강화',   desc: '공속 +10%',  lvl: 1, cost: 60, mult: 1.65, icon: '⏱️', type: 'gold' },
-      health:   { name: '체력 증대',   desc: '최대체력 +50', lvl: 1, cost: 20, mult: 1.8, icon: '❤️', type: 'gem' },
-      crit:     { name: '행운 (CRIT)', desc: '치명타 +5%',  lvl: 0, cost: 35, mult: 2.0, icon: '⚡', type: 'gem' },
-      speed:    { name: '이동 속도',   desc: '속도 +0.6',   lvl: 1, cost: 45, mult: 1.6, icon: '👟', type: 'gem' }
-    };
+/* 철 (3 frames) */
+const ironSrc = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAAAgCAYAAADtwH1UAAACPklEQVR4AeyUPVIcMRCFhe/hwDdwYicOnfsAzokIIOQIhBAQkXMAckISSLgBAQdZ9KnUU0IroDVoWlVUb6lHrZ/tb+Y9zXwL/puqgBswVf4Q3AA3YLICk/H+BrgBkxWYjPc3wA2YrMBk/Ig3YBefQSKm5k3Y9ObwCIQrEYd97bMG7I6PjoJERHMjsTNrif909jsQkTqFf3N9FYg1/M8YkB4+Qme1XRY98c+ff6VedRmzaZdFT9Vu7x5T33tZa0BTfN6EeAMWpzCJL6JLnw0x4SO+iC49c73P32sAD0dEzpQGm9iDn3x/CGLE3uK4CdjEXsW/f34GMWJv8Z2JHgPSqc+nPFxcXr5TdpOlV/wfp/evIBbi8+wE4H//D+mWWCM+f+4xgP0p5CbSoLrkteYpqbauGnLS86cmkNdF8tpmfE56/tQE8pqf19R8rQHp9NUww/HCr096aQJ5vT7oHhd+fdJLE8jr9Y/4GgMWeFmMk270GUp8xBU+IsPnM0Rezks+sE98xJWaiAyfzxB5OS+5ttcYoK216T6ELk0oc8CMCfItAqFLE8ocHmOCvCc0Bhy8ddI5BT2wlXsXPiZIDfKSz5iQ9YH9wscEqUte8hkTsq7tNQZQK90ERmgi/uEgxsj2ZflaAxATUbXB/tGhZbNvNJt61NUG+1XRY4Cq4NubfKWlgBvQUsVwzg0wFLuFcgNaqhjOuQGGYrdQbkBLFcM5N8BQ7BbKDWipYjjnBhiK3UK5AS1VDOfcgI3F/qj8CwAAAP//CebJZgAAAAZJREFUAwA/W/1B3gqsPgAAAABJRU5ErkJggg==";
+const ironFrames = 3;
 
-    // 광석 구성 (깊이가 깊어질수록 희귀 광석이 등장)
-    const oreTypes = [
-      { name: '석탄',      color: '#334155', hp: 50,   val: 20,    radius: 20, weight: 30, minDepth: 1 },
-      { name: '철',        color: '#94a3b8', hp: 140,  val: 65,    radius: 22, weight: 26, minDepth: 1 },
-      { name: '금',        color: '#eab308', hp: 350,  val: 220,   radius: 25, weight: 19, minDepth: 1 },
-      { name: '다이아',    color: '#06b6d4', hp: 900,  val: 650,   radius: 28, weight: 12, minDepth: 1 },
-      { name: '아다만티움', color: '#a855f7', hp: 2500, val: 2000,  radius: 32, weight: 7,  minDepth: 1 },
-      { name: '미스릴',    color: '#10b981', hp: 5000, val: 4200,  radius: 30, weight: 5,  minDepth: 3 },
-      { name: '용의 심장', color: '#f97316', hp: 12000,val: 11000, radius: 34, weight: 3,  minDepth: 6 }
-    ];
+/* 금 (4 frames) */
+const goldSrc = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAAAgCAYAAADaInAlAAAC2klEQVR4AeyXP1LdMBCHRWZyDIrcgCZpKNPnAOlTUSRFCo5AkSIpqNLnAOlT0oSGG1BwDAqjT6P16MkIVkbWA7SM11r9eftZuz/Zwxtnf0NnwAQwdPmdMwGYAAbPwODbtzeACWDwDAy+fXsDmAAGz8Cg25dtt3gDTD6YmHe7X8Km7Q73QLhivtv9EjZtNfypApi+npw4MU9f9RD+d2uvwL8+++AwH2Qv/L9/fjtsX/zbmyOHreE/RQAh+R66r2uKRQ/8nzfvQ9vxNsWiB+S/i6vQdrxNsegB+f3sOLS1t7UCuLf4vAn8A/Q4haH4UnRpoyC68Cm+FF1axnrtn+JL0aVlrJZfKwCSi3nOXi7Y2AL+7fDSiRAWk+0GYGOLiB+Pj5wIYTHZbgA2toj44/TCiRAWkw8M1AggnPp4yt2v8/MHwm4ytcN/d/p/B9Kj+OwdA/zp8xea2XoUHzYG9O3h7idnTfGJUyMA1geThwid7Bbnpmy4WZeTHl/1Dj8PHOc243PS46ve4ef8OLcZn5MeX/UOP+fHOTVfK4Bw+nJYx/7Mz096KgL8fL7RM878/KSnIsDP51vz85OeigA/n8/5eV8jgHnz6Y856Z0+A4FPcYVPkeHzGcBPx8Vv2AY+xZWYFBk+nwH8dFz8hm3gU1yJSZHh8xnAT8fF17YaAWhjbbqOQqciSH3A9DH8LYxCpyJIfXj0MfwtjEKnIkh9ePQx/BrTCOCgdNJRYQ1s5dqZjwgkBn7Kp4/JfMN25iMCiYuf8uljMt+wnfmIQOLip3z6mMxrW40AiBUeAiFozP/gwFvLy/j+vy5N7lnjE6/Ov1YAPqYjqNZY39q0bNa1ZhOPuFpjfWvTslmnZtcIQB3UFr6cDJgAXk6tNnlSE8AmaX1+QUtPZAIoZWaQcRPAIIUubdMEUMrMIOMmgEEKXdqmCaCUmUHGTQCDFLq0TRNAKTODjJsAXnmhH9veHQAAAP//4MXNYQAAAAZJREFUAwBgwl1QexGsrgAAAABJRU5ErkJggg==";
+const goldFrames = 4;
 
-    let ores = [];
-    let monsters = [];
-    let particles = [];
-    let damageTexts = [];
-    let drops = [];
-    let bgMotes = [];
+/* 다이아몬드 (5 frames) */
+const diamondSrc = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAAAgCAYAAACVf3P1AAADf0lEQVR4AeyYL3IUQRTGO1RhuUEEN4gATCQGAwfARaAiQCByhAgEiChEHAcAg0HGAIIbIHIDLGLoX1e/qZ6enaR7t+d1qH3UfPte/9n3m3n7paeKe87+WQc6dsAM2LH5hnbODGgu6NoBM2DX9hvcDGge6NoBM2DX9ht8fw1ov/2d6IAZ8E78DPt7Ey0MOPj2iXyqfgmbqA73QLgiP1S/hE1Uh3sgXJEf1l27GnB4fXrqRB7NjfigdgX+7/MnDnlqF/7nTx8d6sX/e33kUC/+gy8/HdqGv4sBw4/vob2uIZou8N9fPw5R8WOIpgvIb1e/QlT8GKLpAvLt+XGIih9DNF1Anny9DLH2Y1sDbjQfJ6G/AY1TKJhPTCcxGlKFj/nEdBKZ03p+zCemk8icFh/ziekkMlfLrzUgPy7ynC4XbDSDvzn84cSIs8V2E7DRrOLT4yMnRpwttpuAjWYV351dOTHibHE6scto8F9GPkyvy2cnTow4Xbl5VGPAcOrFU859uLi4uXL71Qn/4dn3CUHDfDw7Avzi5SvCKA3zwUZA7x9OX/ka5oON4P95/ogwahvz8eUaA7I/SG4iDLKPuLbxryTbutWQky6+ah15XiSurcbnpIuvWkee8+PaanxOuviqdeQ5P66txueki69aR57z41oxv9SA4fTJYYrjkZ+fdKkJyfP1Rvc48vOTLjUheb7emp+fdKkJyfP11vz8pEtNSJ6v38YvMeDY/LQYJ53SazjwMZfwMRl8XsPk6bzkDWPgYy6picng8xomT+clbxgDH3NJTUwGn9cweTovecMY+JhLamIy+LyGydN5yUtjiQFLa626D6OlJkxzwIwR+RrCaKkJ0xweY0S+hjBaasI0h8cYka8hjJaaMM3hMUbkNSox4MHSScdfQQ1sy70jHxNKDfKUzxjJesM48jGh1CVP+YyRrDeMIx8TSl3ylM8YyXrDOPIxodQlT/mMkayXxhIDUivcBEYskf/Cgdfs2mHC+P5/HUp6zx7f5/+m/6UG9M/keKhSsb+1Stnsa82mHnVLxf7WKmWzrzWbetQtFfuLVGPAooK2yTpQ0wEzYE23bG/zDpgBm7fUCtZ0wAxY0y3b27wDZsDmLd1U0OaWOmAGXOqMzat0wAyo0maDLHXADLjUGZtX6YAZUKXNBlnqgBlwqTM2r9IBM6BKm/cXctuT/wMAAP//7KCSBwAAAAZJREFUAwBhEb1QEhyzTgAAAABJRU5ErkJggg==";
+const diamondFrames = 5;
 
-    function weightedOreType() {
-      const avail = oreTypes.filter(t => t.minDepth <= mineDepth);
-      const total = avail.reduce((s, t) => s + t.weight, 0);
-      let r = Math.random() * total;
-      for (const t of avail) { if (r < t.weight) return t; r -= t.weight; }
-      return avail[0];
-    }
-    function depthScale() { return 1 + (mineDepth - 1) * 0.12; }
-    function waveMobScale() { return 1 + (waveNumber - 1) * 0.22; }
-    function waveBossScale() { return 1 + (waveNumber - 1) * 0.30; }
+/* 곡괭이 (6 frames) */
+const pickaxeSrc = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAAAgCAYAAABEmHeFAAAEE0lEQVR4AeyYv24UMRDGfUi0vEEK3iAF0KRBoqGBB6BLQZUCChTlESJEAUVEQZGOB4AmDRJNGqCgpKPIG6SlOPyzPNbcOie8e14fiQf52xn/2fni8Xy+Fbec/bMMdJwBE0DHh29bd84EYFXQdQZMAF0fv23eBGA10HUGOhZA1+dum48ZMAHERJjpMwMmgD7P3XYdM1BDAEsfS+Dd5k24sc3JPSG8At9t3oQb25zcE8Ir8N3r1TYVwPLFwYET+K2TCG+atcD/+/iBA551K/yfPn5wYFv8fy52HdgW/53PPxzYAr+n3KxtIoBQfJvRb/T2MhZ9CPL24n6wDR/LWPSB8sv5z2AbPpax6APlq+O9YIsedRYtY9GHaPtnp8Fet8dUAVxZ/PwS+AS0uIVD8UvRi42CaMJP8UvRi2Ws1f4pfil6sYy14qf4pejFMtaC358z578CzzupjRUAxQUmkVV4CW6QhXq5892JELLJegNwgyzio71dJ0LIJusNwA2yiG+Ozp0IIZusN7D0oYA3q+308b4TIazO1OtJ4euId4++LYAeG+OPEUC49eMt796dnIzhqbF2hd9veiVmi+Jn7wDip8+eYxJaFD/cANLbO6ufXC2KH24A/+WTe5iEFsWfyLzjz3+jwvchQhsjgPACD0kC/hBx7spbYrh2Sp+b3t8E4VX84KhHnJuNn5s+fuo4fEUd3Dg3Gz83ffzUcfiBVD3i3Gz83PTxU8fhK+rgxrnZ+CF5f/YLUwWlAgi3bxXGaUES//Cm1yLAH85Po8veSvzDm16LAH84n0WaNpD4hze9FgH+cH4aXfZW4h/e9FoE+MP5LNKEAX+pJUFJ8R8+vJPGxoQcri0RQNq8fpmbvtFnUOCnuIWfIoff/ww6fD0ufkUb+CluiUmRw89nEL4eF7+iDfwUt8SkyOHnMwhfj4tf0QZ+iltiUuTw8xmEr8fFn8P68168/nq5kNiHFURQIgDh26ql0LUItM8fRh/gzwEKXYtA+/DRB/hzgELXItA+fPQB/hyg0LUItA8ffYA/N2qKoEQAi3U3PbfA3Jv18RM/IvD90PA1P30QJus+Ej8ikND4mp8+kPmKNvEjAomLr/npA5mvaBM/IpC4+JqfPpD52pbbX8esJYISAcAbkoAQSuBfSD9T3q/RjN//r1tJ7lnjE37T8u+3lDctgny2bKRUAEQjqaVgfW2UcrOuNjfxiFsK1tdGKTfranMTj7ilYH01DG9/HRgRAD02xh8jgDFx/8O19idZBvIMmADynNhIRxkwAXR02LbVPAMmgDwnNtJRBkwAHR22bTXPgAkgz8nNG7Edrc2ACWBtamyihwyYAHo4Zdvj2gyYANamxiZ6yIAJoIdTtj2uzYAJYG1qbOImZOBfe/gLAAD//5u7ptQAAAAGSURBVAMAMw/3UG82XZIAAAAASUVORK5CYII=";
+const pickaxeFrames = 6;
 
-    // 광석 초기화
-    function spawnOres() {
-      ores = [];
-      for (let i = 0; i < 35; i++) {
-        const t = weightedOreType();
-        const scale = depthScale();
-        const maxHp = Math.round(t.hp * scale);
-        ores.push({
-          x: Math.random() * (canvas.width - 120) + 60, y: Math.random() * (canvas.height - 260) + 200,
-          type: t, hp: maxHp, maxHp, effVal: Math.round(t.val * scale), respawnTimer: 0
-        });
-      }
-    }
-    spawnOres();
+/* 검 (7 frames) */
+const swordSrc = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAOAAAAAgCAYAAAALxXRVAAAEeUlEQVR4AeyZsW7UQBCG95Cu5Q1S8AYpgCYNEg0NPABdCqoUIIGiPEKEKKCIkKAIFQ0dFKRBoiANUFDSUeQN0l5x7LfyrMZ2rPic3bUVT+TxzO7a83tn77t1khvOfqwCVoHRKmAAjlZ6E7YKOGcA2qfAKjBiBQzAEYtv0lYBA3C+nwGb+QQqYABOYBHsEeZbAQNwvmtvM59ABQzACSyCPcJ8K5ACwLUvn5gPix+ijS8u7gXRFfPN4odo44uLe0F0xXzTjk0qcFUA10/39pyYF2YhvLvsSDYe9P8d3nWYzzqK/ueP7x02lv7qbNthY+nf/PLbYSPoe8l8x2q1WmP5FK72f8Dw4c/5cJfkXlfQhcten90JvuBpXUEXJL+d/gm+4GldQRckXxzuBF/wtK6gC5K7J8fBX8dTTgiH7oAXwsdO6BegxC4U4BPoxFdAFtEHPoFOPH2l5g98Ap14+krpA59AJ56+Evp+nVn/mnnd5MdyuVxI0lwQbgogH25Mnqu0Rxtr6T7b+uUExNZgug60sVbG+zvbTkBsDabrQBtrZXx1cOoExNZguo61T4V5Vz+OH+w6AbE+kq4l4OmMtw5+LjDdlzLODeEmAIZdr9rl3Jujo5Tz7JOrpu+LXrunBHzMHUP40eMnuGgl4EMbQ3S5VX/lLQEf2hj65w9v46L1hy/eslEAfPoGv/5ZwdNaOSHcBMD4TLIIsUMF1diF35LqssEhO51fjHA/cQjUqRrLps9OV71qOmIlHcJqLJs+O131qumIg6g6VWPZ9NnpqldNR6ykQ1iNZdNH5O3JX1xRa0Lo15m/AVx5nn0BDLtP0RnXxaJ+c6fTEBI3x+tpBreifnOn0xASN8cHK9ZvjPrNnU5DSNwcr6cZ3Ir6zZ1OQ0jcHB+sqG70X6rxgy7w7d+7GfvUpVlDgfDrpw9Bx78Fxd8RQ8eAUx8AY/F1fna6Qq+hQR+4RB/I0PevIY5Y90uc0Ad94JKcQIa+X4Da7330yzUJfdAHLskJZOjzGkqs+yVO6IM+cElOIEOf11Bi3S9xDu/Xe/Hy+3n80O+PAKHA9+Pdc5dCvw+AOWq5cU5A0xDqmGS0MeIcBlwaQh2jRxsjzmGApiHUMXq0MeIcBmgaQh2jRxsjzm1jQ+i/eJN9CfQBcNG10/EtmLvYPn/UB0LfDgex1qeNhcGu07D+qA+EkoJY69PGZDyhj/pAKHmJtT5tTMYT+qgPhJKXWOvTxmQ8tWf30znHglDgS6XfB0DmHRYBEPuYvyF+Q/g4xWH6/q/OfWrPNb7g163+fkrtQ0PQHs3fk0K/L4DMhkXta1yf2vpqc11qbfKRt69xfWrrq811qbXJR96+xvXJrLn76cRAgOm+kjHa2FDNTQAcqmH3WQWsAh0VMAA7CmPd16wCE52OATjRhbHHmkcFDMB5rLPNcqIVMAAnujD2WPOogAE4j3W2WU60AgZggYUxCatAVwUMwK7KWL9VoEAFDMACRTYJq0BXBQzArspYv1WgQAUMwAJFNon5VuCymf8HAAD//xrjQPMAAAAGSURBVAMA5GMwX4F8su4AAAAASUVORK5CYII=";
+const swordFrames = 7;
 
-    // 던전 몬스터 스폰 (웨이브 스케일 적용)
-    function spawnMonsters() {
-      monsters = [];
-      const mobScale = waveMobScale();
-      const mobCount = Math.min(12 + Math.floor((waveNumber - 1) / 2), 20);
-      for (let i = 0; i < mobCount; i++) {
-        const maxHp = Math.round(180 * mobScale);
-        monsters.push({
-          type: 'mob', name: '던전 고블린',
-          x: Math.random() * (canvas.width - 120) + 60, y: Math.random() * (canvas.height - 260) + 200,
-          hp: maxHp, maxHp, atk: Math.round(8 * mobScale), radius: 18, color: '#22c55e', respawnTimer: 0
-        });
-      }
-      const bossScale = waveBossScale();
-      const bossHp = Math.round(4000 * bossScale);
-      monsters.push({
-        type: 'boss', name: `🔥 FLAME DRAGON BOSS Lv.${waveNumber}`,
-        x: canvas.width / 2, y: 220,
-        hp: bossHp, maxHp: bossHp, atk: Math.round(22 * bossScale), radius: 48, color: '#ef4444', respawnTimer: 0
-      });
-    }
+/* -----------------------
+   Canvas setup
+   ----------------------- */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+function resize(){ canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize);
+resize();
 
-    function spawnBgMotes() {
-      bgMotes = [];
-      for (let i = 0; i < 40; i++) {
-        bgMotes.push({ x: Math.random() * (canvas.width || 800), y: Math.random() * (canvas.height || 600), r: Math.random() * 1.8 + 0.4, vy: -(Math.random() * 0.3 + 0.1), a: Math.random() * 0.5 + 0.1 });
-      }
-    }
+/* -----------------------
+   Image objects
+   ----------------------- */
+const stoneImg = new Image(); stoneImg.src = stoneSrc;
+const copperImg = new Image(); copperImg.src = copperSrc;
+const ironImg = new Image(); ironImg.src = ironSrc;
+const goldImg = new Image(); goldImg.src = goldSrc;
+const diamondImg = new Image(); diamondImg.src = diamondSrc;
+const pickaxeImg = new Image(); pickaxeImg.src = pickaxeSrc;
+const swordImg = new Image(); swordImg.src = swordSrc;
 
-    // === 파티클 & 토스트 ===
-    function spawnParticles(x, y, color, count, spread) {
-      for (let i = 0; i < count; i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = (Math.random() * (spread || 3)) + 1;
-        particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1, life: 420 + Math.random() * 200, maxLife: 600, color, size: Math.random() * 3 + 2 });
-      }
-    }
-    function showToast(text, color) {
-      const layer = document.getElementById('toastLayer');
-      const div = document.createElement('div');
-      div.className = 'toast'; div.style.color = color || '#ffcd75'; div.style.borderColor = color || '#ffcd75';
-      div.innerText = text;
-      layer.appendChild(div);
-      setTimeout(() => div.remove(), 2200);
-    }
+/* -----------------------
+   Prototypes for ores
+   ----------------------- */
+const orePrototypes = [
+  { key:'stone', name:'돌', img: stoneImg, frames:1, hpBase:60, valBase:8, size:28 },
+  { key:'copper', name:'구리', img: copperImg, frames:copperFrames, hpBase:90, valBase:16, size:30 },
+  { key:'iron', name:'철', img: ironImg, frames:ironFrames, hpBase:180, valBase:60, size:34 },
+  { key:'gold', name:'금', img: goldImg, frames:goldFrames, hpBase:420, valBase:220, size:40 },
+  { key:'diamond', name:'다이아', img: diamondImg, frames:diamondFrames, hpBase:1200, valBase:1200, size:48 }
+];
 
-    // === 입력 모듈 ===
-    const keys = {};
-    window.addEventListener('keydown', e => {
-      keys[e.key.toLowerCase()] = true;
-      if (e.key.toLowerCase() === 'p') togglePause();
-    });
-    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+/* -----------------------
+   Game state
+   ----------------------- */
+let running = false;
+let gold = 0;
+const player = { x: canvas.width/2, y: canvas.height - 150, r: 20, speed: 3.6, hp:100, maxHp:100, lastSwing:0, swingCD:300 };
+const ores = [];
+const drops = [];
+let target = null;
+let lastTime = performance.now();
 
-    canvas.addEventListener('mousedown', e => {
-      if (isAuto || isPaused || isDead) return;
-      ensureAudio();
-      if (e.clientY < window.innerHeight - 90) {
-        player.targetX = e.clientX; player.targetY = e.clientY;
-      }
-    });
-    canvas.addEventListener('touchstart', e => {
-      if (isAuto || isPaused || isDead) return;
-      ensureAudio();
-      const t = e.touches[0];
-      if (t.clientY < window.innerHeight - 90) { player.targetX = t.clientX; player.targetY = t.clientY; }
-    }, { passive: true });
+/* -----------------------
+   Helpers
+   ----------------------- */
+function rand(a,b){ return a + Math.random()*(b-a); }
+function dist(x1,y1,x2,y2){ return Math.hypot(x1-x2,y1-y2); }
+function showToast(text, t=1500){ const L=document.getElementById('toast'); const el=document.createElement('div'); el.className='toastItem'; el.innerText=text; L.appendChild(el); setTimeout(()=>el.remove(),t); }
 
-    function switchMode(mode) {
-      currentMode = mode;
-      document.getElementById('modeMineBtn').classList.toggle('active', mode === 'mine');
-      document.getElementById('modeDungeonBtn').classList.toggle('active', mode === 'dungeon');
-      document.getElementById('bossHud').style.display = mode === 'dungeon' ? 'flex' : 'none';
-      document.getElementById('minimapWrap').style.borderColor = mode === 'dungeon' ? '#ff3366' : '#00e5ff';
-      document.getElementById('depthIcon').innerText = mode === 'dungeon' ? '🌊' : '🕳️';
-      document.getElementById('depthLabel').innerText = mode === 'dungeon' ? '던전 웨이브' : '광산 깊이';
-      document.getElementById('depthTxt').innerText = mode === 'dungeon' ? `WAVE ${waveNumber}` : `B${mineDepth}F`;
+/* -----------------------
+   Spawn ores across map using provided prototypes
+   ----------------------- */
+function spawnOres(){
+  ores.length = 0;
+  const count = 26;
+  let tries = 0;
+  while(ores.length < count && tries < 3000){
+    tries++;
+    const proto = orePrototypes[Math.floor(Math.random()*orePrototypes.length)];
+    const x = rand(80, canvas.width - 80);
+    const y = rand(80, canvas.height * 0.5);
+    const safe = ores.every(o => dist(o.x,o.y,x,y) > (o.size + proto.size));
+    if(!safe) continue;
+    const hp = Math.round(proto.hpBase * rand(0.9,1.15));
+    const val = Math.max(1, Math.round(proto.valBase * rand(0.9,1.25)));
+    ores.push({ uid:'ore_'+ores.length, proto, x, y, hp, maxHp:hp, value: val, animOffset: Math.random()*600 });
+  }
+}
 
-      player.x = canvas.width / 2; player.y = canvas.height - 150;
-      player.targetX = null; player.targetY = null;
+/* -----------------------
+   Draw ore (animated frames stacked vertically)
+   ----------------------- */
+function drawOre(o, now){
+  const img = o.proto.img;
+  const frames = o.proto.frames;
+  if(!img.complete){ // fallback circle
+    ctx.fillStyle = '#666'; ctx.beginPath(); ctx.arc(o.x,o.y,o.proto.size/2,0,Math.PI*2); ctx.fill(); return;
+  }
+  const fh = img.naturalHeight / frames;
+  const speed = 140; // ms per frame
+  const t = (now + o.animOffset);
+  const idx = Math.floor(t / speed) % frames;
+  const sx = 0, sy = idx * fh, sw = img.naturalWidth, sh = fh;
+  const ds = o.proto.size;
+  ctx.drawImage(img, sx, sy, sw, sh, o.x - ds/2, o.y - ds/2, ds, ds);
+  // hp bar
+  const bw = ds * 0.9;
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(o.x - bw/2, o.y - ds/2 - 10, bw, 5);
+  ctx.fillStyle = '#4ade80'; ctx.fillRect(o.x - bw/2, o.y - ds/2 - 10, bw * Math.max(0, o.hp / o.maxHp), 5);
+}
 
-      if (mode === 'dungeon' && monsters.length === 0) spawnMonsters();
-    }
+/* -----------------------
+   Mining: use pickaxe animation frames during swing
+   ----------------------- */
+function tryMine(ore){
+  const now = Date.now();
+  if(now - player.lastSwing < player.swingCD) return;
+  player.lastSwing = now;
+  const crit = Math.random() < 0.08;
+  const baseDmg = 18 + Math.round(player.r * 0.5);
+  const dmg = Math.round(baseDmg * (crit ? 1.8 : 1));
+  ore.hp -= dmg;
+  showToast((crit ? '치명적 타격! ' : '타격 ') + dmg, 700);
+  // on death -> drop gold
+  if(ore.hp <= 0){
+    drops.push({ x:ore.x, y:ore.y-8, val: ore.value, ttl:7000 });
+    ore.hp = 0;
+    showToast(`${ore.proto.name} 채굴 완료 +${ore.value}G`);
+  }
+}
 
-    function toggleAuto() {
-      isAuto = !isAuto;
-      const btn = document.getElementById('autoBtn');
-      btn.innerText = isAuto ? '🤖 AUTO: ON' : '🤖 AUTO: OFF';
-      btn.classList.toggle('active', isAuto);
-    }
-
-    function togglePause() {
-      if (isDead) return;
-      isPaused = !isPaused;
-      document.getElementById('pauseOverlay').style.display = isPaused ? 'flex' : 'none';
-    }
-
-    function respawnPlayer() {
-      isDead = false;
-      document.getElementById('deathOverlay').style.display = 'none';
-      player.hp = player.maxHp;
-      switchMode('mine');
-    }
-
-    function findNearest(list, cond, x, y) {
-      let best = null, bestD = Infinity;
-      for (const o of list) {
-        if (!cond(o)) continue;
-        const d = Math.hypot(o.x - x, o.y - y);
-        if (d < bestD) { bestD = d; best = o; }
-      }
-      return best;
-    }
-
-    // === 메인 루프 업데이트 ===
-    let lastAttackTime = 0;
-
-    function update(dt) {
-      const factor = dt / 16.6667; // 60fps 기준 정규화
-
-      // 배경 먼지 파티클
-      bgMotes.forEach(m => { m.y -= m.vy * factor; if (m.y < -5) m.y = canvas.height + 5; });
-
-      if (isPaused || isDead) { updateUi(); return; }
-
-      // 1. 플레이어 이동
-      let dx = 0, dy = 0;
-
-      if (isAuto) {
-        let target = null;
-        if (currentMode === 'mine') {
-          target = player.bagCurrent >= player.bagCapacity ? mineSellBase : findNearest(ores, o => o.hp > 0, player.x, player.y);
-        } else {
-          target = findNearest(monsters, m => m.hp > 0, player.x, player.y);
-        }
-        if (target) {
-          const tDx = target.x - player.x, tDy = target.y - player.y;
-          const dist = Math.hypot(tDx, tDy);
-          if (dist > 15) { dx = tDx / dist; dy = tDy / dist; }
-        }
-      } else {
-        if (keys['w'] || keys['arrowup']) dy -= 1;
-        if (keys['s'] || keys['arrowdown']) dy += 1;
-        if (keys['a'] || keys['arrowleft']) dx -= 1;
-        if (keys['d'] || keys['arrowright']) dx += 1;
-
-        if (dx !== 0 || dy !== 0) {
-          player.targetX = null; player.targetY = null;
-          const len = Math.hypot(dx, dy); dx /= len; dy /= len;
-        } else if (player.targetX !== null) {
-          const tDx = player.targetX - player.x, tDy = player.targetY - player.y;
-          const dist = Math.hypot(tDx, tDy);
-          if (dist > 5) { dx = tDx / dist; dy = tDy / dist; }
-          else { player.targetX = null; player.targetY = null; }
+/* -----------------------
+   Update & render loops
+   ----------------------- */
+function update(delta){
+  // player move towards target
+  if(target){
+    const dx = target.x - player.x, dy = target.y - player.y;
+    const d = Math.hypot(dx,dy);
+    if(d > 6){
+      player.x += (dx/d) * player.speed;
+      player.y += (dy/d) * player.speed;
+    } else {
+      if(target.type === 'ore'){
+        const ore = ores.find(o=>o.uid === target.uid);
+        if(ore && ore.hp > 0 && dist(player.x,player.y,ore.x,ore.y) < 72){
+          tryMine(ore);
         }
       }
-
-      if (dx !== 0 || dy !== 0) {
-        player.x += dx * player.speed * factor; player.y += dy * player.speed * factor;
-        player.walkFrame += 0.2 * factor;
-        if (dx !== 0) player.facing = dx > 0 ? 1 : -1;
-      }
-
-      player.x = Math.max(player.radius, Math.min(canvas.width - player.radius, player.x));
-      player.y = Math.max(player.radius + 60, Math.min(canvas.height - player.radius - 90, player.y));
-
-      // 콤보 리셋 (일정 시간 공격 안 하면 초기화)
-      const nowTs = Date.now();
-      if (player.combo > 0 && nowTs - player.lastHitTime > 1500) player.combo = 0;
-
-      // 2. 모드별 로직 (광산 vs 던전)
-      const now = Date.now();
-
-      if (currentMode === 'mine') {
-        // 중앙 광산 입구 판매 처리
-        const distToBase = Math.hypot(mineSellBase.x - player.x, mineSellBase.y - player.y);
-        if (distToBase < mineSellBase.radius + player.radius && player.bagCurrent > 0) {
-          gold += player.bagCurrent;
-          damageTexts.push({ x: player.x, y: player.y - 20, text: `💰 +${player.bagCurrent} G 팔기 완료!`, color: '#ffcd75', alpha: 1 });
-          player.bagCurrent = 0; playSfx('sell'); screenShake = 5;
-        }
-
-        // 광석 채굴
-        if (player.bagCurrent < player.bagCapacity) {
-          let nearest = findNearest(ores, o => o.hp > 0, player.x, player.y);
-          if (nearest && Math.hypot(nearest.x - player.x, nearest.y - player.y) < player.range && now - lastAttackTime > player.mineCooldown) {
-            lastAttackTime = now; player.swingTimer = 8;
-            player.swingAngle = Math.atan2(nearest.y - player.y, nearest.x - player.x);
-
-            registerHit(now);
-            let isCrit = Math.random() < player.critChance;
-            const comboMult = 1 + Math.min(player.combo - 1, 20) * 0.02;
-            let dmg = Math.round((isCrit ? player.minePower * 2 : player.minePower) * comboMult);
-            nearest.hp -= dmg; playSfx(isCrit ? 'crit' : 'mine');
-            spawnParticles(nearest.x, nearest.y, nearest.type.color, isCrit ? 10 : 5, isCrit ? 4 : 2.5);
-
-            damageTexts.push({ x: nearest.x, y: nearest.y - 15, text: isCrit ? `⚡ ${dmg}!` : `${dmg}`, color: isCrit ? '#ffcd75' : '#fff', alpha: 1 });
-
-            if (nearest.hp <= 0) {
-              screenShake = 6; nearest.respawnTimer = 7000;
-              drops.push({ x: nearest.x, y: nearest.y, val: nearest.effVal, type: 'gold' });
-              spawnParticles(nearest.x, nearest.y, nearest.type.color, 16, 5);
-              totalOresMined++;
-              if (totalOresMined % 12 === 0) {
-                mineDepth++;
-                document.getElementById('depthTxt').innerText = `B${mineDepth}F`;
-                showToast(`⛏️ 광산 B${mineDepth}F 진입! 광석이 더 강해집니다`, '#4ade80');
-                playSfx('levelup');
-              }
-            }
-          }
-        }
-      } else {
-        // 던전 전투 로직
-        let targetMob = findNearest(monsters, m => m.hp > 0, player.x, player.y);
-        if (targetMob && Math.hypot(targetMob.x - player.x, targetMob.y - player.y) < player.range && now - lastAttackTime > player.fightCooldown) {
-          lastAttackTime = now; player.swingTimer = 8;
-          player.swingAngle = Math.atan2(targetMob.y - player.y, targetMob.x - player.x);
-
-          registerHit(now);
-          let isCrit = Math.random() < player.critChance;
-          const comboMult = 1 + Math.min(player.combo - 1, 20) * 0.02;
-          let dmg = Math.round((isCrit ? player.swordPower * 2 : player.swordPower) * comboMult);
-          targetMob.hp -= dmg; playSfx(isCrit ? 'crit' : 'slash');
-          spawnParticles(targetMob.x, targetMob.y, isCrit ? '#ffcd75' : '#ff3366', isCrit ? 10 : 5, isCrit ? 4 : 2.5);
-
-          damageTexts.push({ x: targetMob.x, y: targetMob.y - 15, text: isCrit ? `🔥 ${dmg}!` : `${dmg}`, color: '#ff3366', alpha: 1 });
-
-          if (targetMob.hp <= 0) {
-            if (targetMob.type === 'boss') {
-              screenShake = 22; flashAlpha = 0.6; playSfx('boss');
-              const bonusGold = 200 * waveNumber, bonusGems = 30 + waveNumber * 5;
-              gold += bonusGold; gems += bonusGems;
-              waveNumber++;
-              targetMob.respawnTimer = 6000;
-              showToast(`🐉 보스 처치! WAVE ${waveNumber} 시작 (+${bonusGold}G, +${bonusGems}💎)`, '#ff3366');
-              document.getElementById('depthTxt').innerText = `WAVE ${waveNumber}`;
-              spawnParticles(targetMob.x, targetMob.y, '#ff3366', 40, 7);
-              // 모든 잔여 몹도 다음 웨이브 스탯으로 리필
-              monsters.forEach(m => { if (m.type === 'mob' && m.hp <= 0) m.respawnTimer = Math.min(m.respawnTimer, 500); });
-            } else {
-              screenShake = 8; targetMob.respawnTimer = 8000;
-              spawnParticles(targetMob.x, targetMob.y, '#22c55e', 12, 4);
-            }
-            drops.push({ x: targetMob.x, y: targetMob.y, val: targetMob.type === 'boss' ? 50 : 3, type: 'gem' });
-          }
-        }
-
-        // 몬스터의 플레이어 공격
-        monsters.forEach(m => {
-          if (m.hp <= 0) return;
-          const dist = Math.hypot(player.x - m.x, player.y - m.y);
-          if (dist < m.radius + player.radius + 10 && Math.random() < 0.03 * factor) {
-            player.hp -= m.atk; screenShake = 4; playSfx('hurt');
-            damageTexts.push({ x: player.x, y: player.y - 10, text: `-${m.atk}`, color: '#ef4444', alpha: 1 });
-            if (player.hp <= 0) {
-              player.hp = 0; isDead = true;
-              document.getElementById('deathOverlay').style.display = 'flex';
-            }
-          }
-        });
-      }
-
-      // 광석 / 드롭템 수집 (역순 순회로 splice 스킵 버그 방지)
-      for (let i = drops.length - 1; i >= 0; i--) {
-        const d = drops[i];
-        const dist = Math.hypot(player.x - d.x, player.y - d.y);
-        if (dist < 100) {
-          d.x += (player.x - d.x) * 0.15; d.y += (player.y - d.y) * 0.15;
-          if (dist < player.radius + 10) {
-            if (d.type === 'gold') {
-              const add = Math.min(d.val, player.bagCapacity - player.bagCurrent);
-              player.bagCurrent += add;
-            } else { gems += d.val; }
-            drops.splice(i, 1);
-          }
-        }
-      }
-
-      // 광석 리스폰
-      ores.forEach(o => {
-        if (o.hp <= 0) {
-          o.respawnTimer -= dt;
-          if (o.respawnTimer <= 0) {
-            const scale = depthScale();
-            o.maxHp = Math.round(o.type.hp * scale); o.hp = o.maxHp;
-            o.effVal = Math.round(o.type.val * scale);
-          }
-        }
-      });
-      // 던전 몬스터 리스폰
-      monsters.forEach(m => {
-        if (m.hp <= 0) {
-          m.respawnTimer -= dt;
-          if (m.respawnTimer <= 0) {
-            if (m.type === 'boss') {
-              const s = waveBossScale();
-              m.maxHp = Math.round(4000 * s); m.hp = m.maxHp; m.atk = Math.round(22 * s);
-              m.name = `🔥 FLAME DRAGON BOSS Lv.${waveNumber}`;
-            } else {
-              const s = waveMobScale();
-              m.maxHp = Math.round(180 * s); m.hp = m.maxHp; m.atk = Math.round(8 * s);
-              m.x = Math.random() * (canvas.width - 120) + 60; m.y = Math.random() * (canvas.height - 260) + 200;
-            }
-          }
-        }
-      });
-
-      // 데미지 텍스트 정제 (역순 순회)
-      for (let i = damageTexts.length - 1; i >= 0; i--) {
-        const dtxt = damageTexts[i];
-        dtxt.y -= 1 * factor; dtxt.alpha -= 0.03 * factor;
-        if (dtxt.alpha <= 0) damageTexts.splice(i, 1);
-      }
-      // 파티클 정제
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx * factor; p.y += p.vy * factor; p.vy += 0.12 * factor; p.life -= dt;
-        if (p.life <= 0) particles.splice(i, 1);
-      }
-
-      if (screenShake > 0.05) screenShake *= Math.pow(0.85, factor); else screenShake = 0;
-      if (flashAlpha > 0.01) flashAlpha *= Math.pow(0.8, factor); else flashAlpha = 0;
-
-      updateUi();
     }
+  }
+  // drops float and collect
+  for(let i=drops.length-1;i>=0;i--){
+    const d = drops[i];
+    d.y -= 0.2 * (delta/16.6667);
+    d.ttl = (d.ttl || 7000) - delta;
+    if(dist(player.x,player.y,d.x,d.y) < 28){
+      gold += d.val;
+      drops.splice(i,1);
+      document.getElementById('goldTxt').innerText = `${gold} G`;
+    } else if(d.ttl <= 0) drops.splice(i,1);
+  }
+}
 
-    function registerHit(now) {
-      if (now - player.lastHitTime < 1500) player.combo++; else player.combo = 1;
-      player.lastHitTime = now;
+function render(now){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // background
+  const g = ctx.createLinearGradient(0,0,0,canvas.height); g.addColorStop(0,'#07101a'); g.addColorStop(1,'#020308'); ctx.fillStyle = g; ctx.fillRect(0,0,canvas.width,canvas.height);
+  // ores
+  for(const o of ores){
+    if(o.hp > 0) drawOre(o, now);
+    else {
+      ctx.save(); ctx.fillStyle = 'rgba(255,210,120,0.9)'; ctx.beginPath(); ctx.arc(o.x,o.y,o.proto.size*0.28,0,Math.PI*2); ctx.fill(); ctx.restore();
     }
-
-    // === 렌더링 파이프라인 ===
-    function render() {
-      ctx.save();
-      if (screenShake > 0.5) ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-
-      // 배경 그라디언트
-      const bgGrad = ctx.createRadialGradient(canvas.width / 2, canvas.height * 0.4, 40, canvas.width / 2, canvas.height * 0.4, canvas.width * 0.8);
-      if (currentMode === 'mine') { bgGrad.addColorStop(0, '#101521'); bgGrad.addColorStop(1, '#05060a'); }
-      else { bgGrad.addColorStop(0, '#1c0c10'); bgGrad.addColorStop(1, '#0a0507'); }
-      ctx.fillStyle = bgGrad; ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // 배경 먼지 파티클 (분위기)
-      bgMotes.forEach(m => {
-        ctx.globalAlpha = m.a;
-        ctx.fillStyle = currentMode === 'mine' ? '#00e5ff' : '#ff3366';
-        ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill();
-      });
-      ctx.globalAlpha = 1;
-
-      if (currentMode === 'mine') {
-        // [중앙 광산 입구 / 판매 기지 렌더링]
-        ctx.save();
-        ctx.shadowColor = '#ea580c'; ctx.shadowBlur = 18;
-        ctx.fillStyle = '#1c1917'; ctx.strokeStyle = '#ea580c'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(mineSellBase.x, mineSellBase.y, mineSellBase.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.restore();
-        ctx.fillStyle = '#ffcd75'; ctx.font = "900 14px 'Orbitron'"; ctx.textAlign = 'center';
-        ctx.fillText("⛏️ 광산 입구", mineSellBase.x, mineSellBase.y - 10);
-        ctx.fillStyle = '#00e5ff'; ctx.font = "700 12px 'Noto Sans KR'";
-        ctx.fillText("[ 💰 광석 팔기 ]", mineSellBase.x, mineSellBase.y + 12);
-
-        // 광석 렌더링
-        ores.forEach(o => {
-          if (o.hp <= 0) return;
-          ctx.save();
-          ctx.shadowColor = o.type.color; ctx.shadowBlur = 10;
-          ctx.fillStyle = o.type.color; ctx.beginPath(); ctx.arc(o.x, o.y, o.type.radius, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-          ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 2; ctx.stroke();
-          // 체력 낮으면 살짝 균열 표시
-          if (o.hp < o.maxHp * 0.4) {
-            const barW = o.type.radius * 1.6;
-            ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(o.x - barW / 2, o.y - o.type.radius - 10, barW, 4);
-            ctx.fillStyle = '#ff5555'; ctx.fillRect(o.x - barW / 2, o.y - o.type.radius - 10, barW * Math.max(0, o.hp / o.maxHp), 4);
-          }
-        });
-      } else {
-        // 던전 몬스터 렌더링
-        monsters.forEach(m => {
-          if (m.hp <= 0) return;
-          ctx.save();
-          if (m.type === 'boss') { ctx.shadowColor = '#ff3366'; ctx.shadowBlur = 25; }
-          ctx.fillStyle = m.color; ctx.beginPath(); ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-          ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
-
-          // 체력바
-          const barW = m.radius * 1.8;
-          ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(m.x - barW / 2, m.y - m.radius - 12, barW, 5);
-          ctx.fillStyle = m.type === 'boss' ? '#ff3366' : '#4ade80';
-          ctx.fillRect(m.x - barW / 2, m.y - m.radius - 12, barW * Math.max(0, m.hp / m.maxHp), 5);
-
-          if (m.type === 'boss') {
-            document.getElementById('bossHpFill').style.width = `${Math.max(0, (m.hp / m.maxHp) * 100)}%`;
-            document.getElementById('bossName').innerText = m.name;
-          }
-        });
-        // 부활 대기중인 보스 표시
-        const boss = monsters.find(m => m.type === 'boss');
-        if (boss && boss.hp <= 0) {
-          document.getElementById('bossHpFill').style.width = '0%';
-          document.getElementById('bossName').innerText = `차원 균열 안정화 중... (${Math.ceil(boss.respawnTimer / 1000)}s)`;
-        }
-      }
-
-      // 드롭 아이템 렌더링
-      drops.forEach(d => {
-        ctx.save();
-        ctx.shadowColor = d.type === 'gold' ? '#ffcd75' : '#a855f7'; ctx.shadowBlur = 8;
-        ctx.fillStyle = d.type === 'gold' ? '#ffcd75' : '#a855f7';
-        ctx.beginPath(); ctx.arc(d.x, d.y, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      });
-
-      // 파티클
-      particles.forEach(p => {
-        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-        ctx.fillStyle = p.color;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
-      });
-      ctx.globalAlpha = 1;
-
-      // 플레이어 렌더링
-      const walkY = Math.sin(player.walkFrame) * 3;
-      ctx.save();
-      ctx.translate(player.x, player.y + walkY);
-      ctx.scale(player.facing, 1);
-      ctx.fillStyle = '#ff4757'; ctx.beginPath(); ctx.arc(0, 0, player.radius, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffa502'; ctx.beginPath(); ctx.arc(0, -4, player.radius * 0.75, Math.PI, Math.PI * 2); ctx.fill();
-      ctx.restore();
-
-      // 무기/곡괭이 휘두르기 모션 (업그레이드 레벨에 따라 성장)
-      ctx.save();
-      ctx.translate(player.x, player.y + walkY);
-      let angle = player.swingAngle;
-      if (player.swingTimer > 0) { angle += Math.sin(player.swingTimer) * 0.8; player.swingTimer--; }
-      ctx.rotate(angle);
-
-      const lvl = currentMode === 'mine' ? upgrades.pickaxe.lvl : upgrades.weapon.lvl;
-      const toolLen = 24 + Math.min(lvl * 1.4, 34);
-      const glow = lvl >= 6;
-      if (glow) { ctx.shadowColor = currentMode === 'mine' ? '#ffcd75' : '#ff3366'; ctx.shadowBlur = 14; }
-      ctx.strokeStyle = currentMode === 'mine' ? (lvl >= 6 ? '#ffcd75' : '#8B4513') : (lvl >= 6 ? '#ff3366' : '#cbd5e1');
-      ctx.lineWidth = 4 + Math.min(lvl * 0.3, 4);
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(toolLen, 0); ctx.stroke();
-      ctx.restore();
-
-      // 콤보 표시
-      if (player.combo >= 3) {
-        ctx.save();
-        ctx.font = "900 15px 'Orbitron'"; ctx.textAlign = 'center'; ctx.fillStyle = '#ffcd75';
-        ctx.shadowColor = '#ffcd75'; ctx.shadowBlur = 8;
-        ctx.fillText(`${player.combo} COMBO!`, player.x, player.y - player.radius - 26);
-        ctx.restore();
-      }
-
-      // 데미지 텍스트
-      damageTexts.forEach(dt => {
-        ctx.save(); ctx.globalAlpha = Math.max(0, dt.alpha); ctx.font = "900 14px 'Orbitron'";
-        ctx.fillStyle = dt.color; ctx.textAlign = 'center'; ctx.fillText(dt.text, dt.x, dt.y); ctx.restore();
-      });
-
-      // 화면 플래시 (보스 처치 등)
-      if (flashAlpha > 0.01) {
-        ctx.fillStyle = `rgba(255,255,255,${flashAlpha})`;
-        ctx.fillRect(-40, -40, canvas.width + 80, canvas.height + 80);
-      }
-
-      ctx.restore();
-      renderMinimap();
-
-      // 저체력 비네트
-      const vg = document.getElementById('lowHpVignette');
-      const lowHp = player.hp / player.maxHp < 0.3 && player.hp > 0;
-      vg.style.opacity = lowHp ? '1' : '0';
-      vg.classList.toggle('pulse', lowHp);
+  }
+  // drops
+  for(const d of drops){
+    ctx.save(); ctx.fillStyle = '#ffcd75'; ctx.beginPath(); ctx.arc(d.x, d.y, 6, 0, Math.PI*2); ctx.fill(); ctx.restore();
+  }
+  // player
+  ctx.save(); ctx.translate(player.x, player.y); ctx.fillStyle = '#ff6b6b'; ctx.beginPath(); ctx.arc(0,0,player.r,0,Math.PI*2); ctx.fill();
+  const nowMs = Date.now();
+  // draw pickaxe swing animation from pickaxeImg when swinging
+  if(nowMs - player.lastSwing < 220 && pickaxeImg.complete){
+    // pickaxe frame index from progress
+    const frames = pickaxeFrames;
+    const progress = (nowMs - player.lastSwing) / 220;
+    const idx = Math.floor(progress * frames) % frames;
+    const fh = pickaxeImg.naturalHeight / frames;
+    ctx.save(); ctx.translate(0,0); ctx.rotate(Math.sin(progress*Math.PI)*0.9);
+    ctx.drawImage(pickaxeImg, 0 + 0, idx*fh, pickaxeImg.naturalWidth, fh, 18, -8, 32, 32);
+    ctx.restore();
+  } else {
+    // idle pickaxe
+    if(pickaxeImg.complete){
+      // draw first frame small
+      const fh = pickaxeImg.naturalHeight / pickaxeFrames;
+      ctx.drawImage(pickaxeImg, 0, 0, pickaxeImg.naturalWidth, fh, 14, -6, 24, 24);
+    } else {
+      ctx.save(); ctx.strokeStyle='#c6b49a'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(8,-4); ctx.lineTo(28,0); ctx.stroke(); ctx.restore();
     }
+  }
+  ctx.restore();
+  // HUD update
+  document.getElementById('goldTxt').innerText = `${gold} G`;
+  document.getElementById('hpTxt').innerText = `${player.hp} / ${player.maxHp}`;
+}
 
-    function renderMinimap() {
-      miniCtx.fillStyle = '#0a0c12'; miniCtx.fillRect(0, 0, 110, 110);
-      const sx = 110 / canvas.width, sy = 110 / canvas.height;
+/* Main loop */
+function loop(now){
+  const delta = now - lastTime; lastTime = now;
+  if(running) update(delta);
+  render(now);
+  requestAnimationFrame(loop);
+}
 
-      if (currentMode === 'mine') {
-        miniCtx.fillStyle = '#ea580c'; miniCtx.beginPath(); miniCtx.arc(mineSellBase.x * sx, mineSellBase.y * sy, 4, 0, Math.PI * 2); miniCtx.fill();
-        ores.forEach(o => { if (o.hp > 0) { miniCtx.fillStyle = o.type.color; miniCtx.fillRect(o.x * sx, o.y * sy, 2, 2); } });
-      } else {
-        monsters.forEach(m => { if (m.hp > 0) { miniCtx.fillStyle = m.color; miniCtx.fillRect(m.x * sx, m.y * sy, m.type === 'boss' ? 5 : 3, m.type === 'boss' ? 5 : 3); } });
-      }
-      miniCtx.fillStyle = '#00e5ff'; miniCtx.beginPath(); miniCtx.arc(player.x * sx, player.y * sy, 3, 0, Math.PI * 2); miniCtx.fill();
-    }
+/* Input: click to move / click ore to target */
+canvas.addEventListener('click', e => {
+  if(!running) return;
+  const rect = canvas.getBoundingClientRect(); const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  // check ores first (alive)
+  let clicked = ores.find(o => o.hp > 0 && dist(mx,my,o.x,o.y) < Math.max(o.proto.size/2, 28));
+  if(clicked){
+    target = { type:'ore', uid: clicked.uid, x: clicked.x, y: clicked.y };
+    return;
+  }
+  // else walk to point
+  target = { type:'pos', x: mx, y: my };
+});
 
-    // === UI 상점 시스템 ===
-    function buyUpgrade(key) {
-      const up = upgrades[key];
-      const curVal = up.type === 'gold' ? gold : gems;
-      if (curVal >= up.cost) {
-        if (up.type === 'gold') gold -= up.cost; else gems -= up.cost;
-        up.lvl++; up.cost = Math.floor(up.cost * up.mult);
+/* Start button */
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  document.getElementById('startOverlay').style.display = 'none';
+  document.getElementById('hud').style.display = 'flex';
+  document.getElementById('instructions').style.display = 'block';
+  spawnOres();
+  running = true;
+  lastTime = performance.now();
+  requestAnimationFrame(loop);
+  showToast('게임 시작 — 클릭으로 이동하거나 광석을 클릭해 채굴하세요.');
+});
 
-        if (key === 'pickaxe') player.minePower += 12;
-        if (key === 'weapon') player.swordPower += 20;
-        if (key === 'bag') player.bagCapacity += 25;
-        if (key === 'atkspeed') { player.mineCooldown = Math.max(90, Math.round(player.mineCooldown * 0.9)); player.fightCooldown = Math.max(80, Math.round(player.fightCooldown * 0.9)); }
-        if (key === 'health') { player.maxHp += 50; player.hp = player.maxHp; }
-        if (key === 'crit') player.critChance = Math.min(0.6, player.critChance + 0.05);
-        if (key === 'speed') player.speed += 0.6;
+/* Settings placeholder */
+document.getElementById('settingsBtn').addEventListener('click', ()=> alert('설정(미구현)'));
 
-        playSfx('levelup'); renderUpgradeBar(); updateUi();
-        showToast(`${up.icon} ${up.name} LV.${up.lvl}!`, up.type === 'gold' ? '#ffcd75' : '#a855f7');
-      }
-    }
+/* ensure images log */
+[stoneImg, copperImg, ironImg, goldImg, diamondImg, pickaxeImg, swordImg].forEach(img => { img.onload = ()=> console.log('이미지 로드 완료'); });
 
-    function renderUpgradeBar() {
-      const bar = document.getElementById('upBar'); bar.innerHTML = '';
-      Object.keys(upgrades).forEach(key => {
-        const up = upgrades[key];
-        const can = (up.type === 'gold' ? gold : gems) >= up.cost;
-        const card = document.createElement('div'); card.className = `up-card ${can ? 'can-buy' : ''}`;
-        card.innerHTML = `
-          <div class="up-title">${up.icon} ${up.name}</div>
-          <div class="up-lvl">LV.${up.lvl}</div>
-          <div class="up-desc">${up.desc}</div>
-          <button class="up-btn" onclick="buyUpgrade('${key}')">${up.type === 'gold' ? '💰' : '💎'} ${up.cost.toLocaleString()}</button>
-        `;
-        bar.appendChild(card);
-      });
-    }
+/* Expose for debugging */
+window._ores = ores; window._player = player; window._drops = drops;
 
-    function updateUi() {
-      document.getElementById('goldTxt').innerText = `${Math.floor(gold).toLocaleString()} G`;
-      document.getElementById('gemTxt').innerText = `${gems} 개`;
-      document.getElementById('hpTxt').innerText = `${Math.max(0, player.hp)} / ${player.maxHp}`;
-      document.getElementById('bagTxt').innerText = `${player.bagCurrent} / ${player.bagCapacity}`;
-      const hpPct = Math.max(0, player.hp / player.maxHp * 100);
-      const hpFill = document.getElementById('hpBarFill');
-      hpFill.style.width = `${hpPct}%`;
-      hpFill.classList.toggle('low', hpPct < 30);
-      // 구매 가능 여부가 바뀔 수 있으니 주기적으로 버튼 상태만 가볍게 갱신
-      document.querySelectorAll('.up-card').forEach((card, i) => {
-        const key = Object.keys(upgrades)[i];
-        const up = upgrades[key];
-        const can = (up.type === 'gold' ? gold : gems) >= up.cost;
-        card.classList.toggle('can-buy', can);
-      });
-    }
-
-    let lastTime = performance.now();
-    function gameLoop(ts) {
-      const dt = Math.min(ts - lastTime, 50);
-      lastTime = ts;
-      update(dt);
-      render();
-      requestAnimationFrame(gameLoop);
-    }
-
-    resize();
-    player.x = canvas.width / 2; player.y = canvas.height / 2;
-    mineSellBase.x = canvas.width / 2;
-    spawnOres();
-    spawnBgMotes();
-    renderUpgradeBar();
-    requestAnimationFrame(gameLoop);
-  </script>
+</script>
 </body>
 </html>
